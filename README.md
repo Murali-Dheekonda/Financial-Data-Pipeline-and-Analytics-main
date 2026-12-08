@@ -3,8 +3,6 @@
 End-to-end Python ETL pipeline and Streamlit dashboard for WTI Crude, Brent Crude, Natural Gas, and Gold.
 
 
-# Commodities Market Data ETL Pipeline & Risk Analytics
-
 An end-to-end Python data engineering pipeline and interactive quantitative risk platform built for global energy and precious metals futures. Commodity trading desks rely on clean, reconciled end-of-day settlement curves across correlated benchmarks to monitor cross-market dislocations and manage tail risk. This system automates daily market ingestion, schema validation, anomaly quarantine, and portfolio risk analytics across four core futures contracts: **WTI Crude Oil (`CL=F`)**, **Brent Crude Oil (`BZ=F`)**, **Henry Hub Natural Gas (`NG=F`)**, and **COMEX Gold (`GC=F`)**.
 
 ---
