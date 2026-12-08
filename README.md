@@ -3,40 +3,41 @@
 End-to-end Python ETL pipeline and Streamlit dashboard for WTI Crude, Brent Crude, Natural Gas, and Gold.
 
 
-Commodities Market Data ETL Pipeline & Risk Analytics
+# Commodities Market Data ETL Pipeline & Risk Analytics
 
-Production-grade incremental ETL pipeline, SQLite time-series warehouse, and quantitative risk dashboard for global energy & metals futures.
+An end-to-end Python data engineering pipeline and interactive quantitative risk platform built for global energy and precious metals futures. Commodity trading desks rely on clean, reconciled end-of-day settlement curves across correlated benchmarks to monitor cross-market dislocations and manage tail risk. This system automates daily market ingestion, schema validation, anomaly quarantine, and portfolio risk analytics across four core futures contracts: **WTI Crude Oil (`CL=F`)**, **Brent Crude Oil (`BZ=F`)**, **Henry Hub Natural Gas (`NG=F`)**, and **COMEX Gold (`GC=F`)**.
 
-• Architecture 
-• Engineering Trade-Offs 
-• Quantitative Risk 
-• Quickstart
+---
 
-Executive Overview
+## System Architecture & Data Flow
 
-Commodity trading desks rely on clean, reconciled end-of-day settlement curves across correlated energy and macro benchmarks. This platform automates daily ingestion, schema validation, anomaly quarantine, and risk analytics across four core futures contracts:
-Ticker            Commodity               Exchange / Benchmark                 Fundamental Price Drivers
-CL=F              WTI Crude Oil           NYMEX Light Sweet                    Crude Cushing inventory levels, US shale                                                                                   output, refinery utilization
-BZ=F              Brent Crude Oil         ICE North Sea Benchmark              OPEC+ production quotas, seaborne supply, 
-                                                                               geopolitical risk
-NG=F              Henry Hub Natural Gas   NYMEX Natural Gas                    Heating/cooling degree days, LNG export                                                                                   flows, EIA storage
-GC=F               Gold Futures           COMEX Precious Metals                US real yields, DXY strength, central bank                                                                                reserve demand
-System Architecture
+The pipeline follows a modular three-stage architecture designed for reliability, auditability, and zero-duplicate incremental updates. During extraction, the ingestion engine queries the SQLite warehouse (`schema.sql`) for the latest stored settlement date per ticker and fetches OHLCV market data via `yfinance` using a rolling five-day lookback window. This overlap ensures that late exchange settlement revisions and holiday calendar shifts are captured automatically without manual intervention.
 
-flowchart LR
-    A[("yfinance Market Feed\n(OHLCV Futures)")] -->|Incremental Extract\nMax Date - 5d Lookback| B["Validation & Quality Gate\n(Pandas Schema Checks)"]
-    B -->|Flag >15% Moves &\nOHLC Violations| C[("data_quality_log\n(Audit Quarantine)")]
-    B -->|Idempotent Upsert\nON CONFLICT DO UPDATE| D[("SQLite Warehouse\n(daily_prices)")]
-    B -->|Batch Telemetry| E[("etl_runs\n(Execution Metadata)")]
-    D -->|@st.cache_data\nAnalytical Queries| F["Streamlit & Plotly UI\n(VaR, Spreads, Isolation Forest)"]
+Before reaching storage, incoming records pass through a Pandas validation and data-quality gate. Any row violating basic OHLC integrity rules or exhibiting a single-day price move exceeding ±15%—common during Natural Gas weather shocks—is written to a dedicated `data_quality_log` audit table for operational review. Rather than silently dropping extreme observations and understating true market risk, valid tail events are preserved and loaded into `daily_prices` via idempotent `ON CONFLICT(trade_date, symbol) DO UPDATE` upserts, while batch execution metrics are recorded in `etl_runs`.
 
+---
 
+## Quantitative Risk & Analytics
 
+The presentation layer (`app.py`) is built with Streamlit and Plotly, querying the SQLite warehouse through cached analytical functions (`@st.cache_data`) to deliver sub-second interactive filtering. Because energy and metals contracts trade across incompatible nominal units—dollars per barrel, MMBtu, and troy ounce—the dashboard normalizes all series to a Base-100 index at the start of any selected date range for direct relative return comparison.
 
-    How to Run this:
+Beyond normalized performance, the platform tracks the transatlantic **Brent–WTI crude spread (`BZ=F - CL=F`)** alongside rolling 30-day z-scores to surface structural divergence regimes. Portfolio risk is quantified through annualized volatility ($\sigma_{\text{daily}} \times \sqrt{252}$), peak-to-trough maximum drawdown, and empirical 95% historical Value-at-Risk (VaR). Finally, an unsupervised `IsolationForest` model (`contamination=0.02`) evaluates joint daily returns and volume surges to flag anomalous trading sessions across the selected horizon.
 
-    cd C:\Users\Mural\Projects\commodities-pipeline  :- Jumps straight to your project folder.
+---
 
-    .\.venv\Scripts\Activate.ps1  :- Activates your isolated virtual environment (you will see (.venv) appear in green at the start of the prompt).
+## Quickstart & Local Execution
 
-    streamlit run app.py   :-Starts the local web server and automatically opens your dashboard in the browser at http://localhost:8501.
+To run the pipeline and analytics dashboard locally, clone the repository, create a Python virtual environment, and install the pinned dependencies from `requirements.txt`.
+
+```bash
+git clone [https://github.com/Murali-Dheekonda/Financial-Data-Pipeline-and-Analytics-main.git](https://github.com/Murali-Dheekonda/Financial-Data-Pipeline-and-Analytics-main.git)
+cd Financial-Data-Pipeline-and-Analytics-main
+
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+How to run:
+python run_etl.py --start-date 2024-01-01
+pytest -v
+streamlit run app.py
